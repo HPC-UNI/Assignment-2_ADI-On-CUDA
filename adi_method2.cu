@@ -19,7 +19,7 @@
 #include <cuda_runtime.h>
 
 extern "C" {
-#include <polybench.h>
+#include "polybench.h"
 }
 
 #include "adi.h"

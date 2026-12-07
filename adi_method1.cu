@@ -21,7 +21,7 @@
 
 /* Serve perché nvcc compila .cu come C++, mentre common/polybench.c è C puro */
 extern "C" {
-#include <polybench.h>
+#include "polybench.h"
 }
 
 #include "adi.h"

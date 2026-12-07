@@ -7,10 +7,10 @@
  *
  * Copyright 2013, The University of Delaware
  */
-#include <stdio.h>
-#include <unistd.h>
-#include <string.h>
 #include <math.h>
+#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
 
 /* Include polybench common header. */
 #include <polybench.h>
@@ -20,16 +20,13 @@
 #include "adi.h"
 
 /* Array initialization. */
-static void init_array(int n,
-                       DATA_TYPE POLYBENCH_2D(X, N, N, n, n),
+static void init_array(int n, DATA_TYPE POLYBENCH_2D(X, N, N, n, n),
                        DATA_TYPE POLYBENCH_2D(A, N, N, n, n),
-                       DATA_TYPE POLYBENCH_2D(B, N, N, n, n))
-{
+                       DATA_TYPE POLYBENCH_2D(B, N, N, n, n)) {
   int i, j;
 
   for (i = 0; i < n; i++)
-    for (j = 0; j < n; j++)
-    {
+    for (j = 0; j < n; j++) {
       X[i][j] = ((DATA_TYPE)i * (j + 1) + 1) / n;
       A[i][j] = ((DATA_TYPE)i * (j + 2) + 2) / n;
       B[i][j] = ((DATA_TYPE)i * (j + 3) + 3) / n;
@@ -38,15 +35,13 @@ static void init_array(int n,
 
 /* DCE code. Must scan the entire live-out data.
    Can be used also to check the correctness of the output. */
-static void print_array(int n,
-                        DATA_TYPE POLYBENCH_2D(X, N, N, n, n))
+static void print_array(int n, DATA_TYPE POLYBENCH_2D(X, N, N, n, n))
 
 {
   int i, j;
 
   for (i = 0; i < n; i++)
-    for (j = 0; j < n; j++)
-    {
+    for (j = 0; j < n; j++) {
       fprintf(stderr, DATA_PRINTF_MODIFIER, X[i][j]);
       if ((i * N + j) % 20 == 0)
         fprintf(stderr, "\n");
@@ -56,43 +51,47 @@ static void print_array(int n,
 
 /* Main computational kernel. The whole function will be timed,
    including the call and return. */
-static void kernel_adi(int tsteps,
-                       int n,
-                       DATA_TYPE POLYBENCH_2D(X, N, N, n, n),
+static void kernel_adi(int tsteps, int n, DATA_TYPE POLYBENCH_2D(X, N, N, n, n),
                        DATA_TYPE POLYBENCH_2D(A, N, N, n, n),
-                       DATA_TYPE POLYBENCH_2D(B, N, N, n, n))
-{
+                       DATA_TYPE POLYBENCH_2D(B, N, N, n, n)) {
   int t, i1, i2;
 
-  for (t = 0; t < _PB_TSTEPS; t++)
-  {
+  for (t = 0; t < _PB_TSTEPS; t++) {
     for (i1 = 0; i1 < _PB_N; i1++)
-      for (i2 = 1; i2 < _PB_N; i2++)
-      {
+      for (i2 = 1; i2 < _PB_N; i2++) {
         X[i1][i2] = X[i1][i2] - X[i1][i2 - 1] * A[i1][i2] / B[i1][i2 - 1];
         B[i1][i2] = B[i1][i2] - A[i1][i2] * A[i1][i2] / B[i1][i2 - 1];
       }
+
     for (i1 = 0; i1 < _PB_N; i1++)
       X[i1][_PB_N - 1] = X[i1][_PB_N - 1] / B[i1][_PB_N - 1];
+
     for (i1 = 0; i1 < _PB_N; i1++)
       for (i2 = 0; i2 < _PB_N - 2; i2++)
-        X[i1][_PB_N - i2 - 2] = (X[i1][_PB_N - 2 - i2] - X[i1][_PB_N - 2 - i2 - 1] * A[i1][_PB_N - i2 - 3]) / B[i1][_PB_N - 3 - i2];
+        X[i1][_PB_N - i2 - 2] =
+            (X[i1][_PB_N - 2 - i2] -
+             X[i1][_PB_N - 2 - i2 - 1] * A[i1][_PB_N - i2 - 3]) /
+            B[i1][_PB_N - 3 - i2];
+
     for (i1 = 1; i1 < _PB_N; i1++)
-      for (i2 = 0; i2 < _PB_N; i2++)
-      {
+      for (i2 = 0; i2 < _PB_N; i2++) {
         X[i1][i2] = X[i1][i2] - X[i1 - 1][i2] * A[i1][i2] / B[i1 - 1][i2];
         B[i1][i2] = B[i1][i2] - A[i1][i2] * A[i1][i2] / B[i1 - 1][i2];
       }
+
     for (i2 = 0; i2 < _PB_N; i2++)
       X[_PB_N - 1][i2] = X[_PB_N - 1][i2] / B[_PB_N - 1][i2];
+
     for (i1 = 0; i1 < _PB_N - 2; i1++)
       for (i2 = 0; i2 < _PB_N; i2++)
-        X[_PB_N - 2 - i1][i2] = (X[_PB_N - 2 - i1][i2] - X[_PB_N - i1 - 3][i2] * A[_PB_N - 3 - i1][i2]) / B[_PB_N - 2 - i1][i2];
+        X[_PB_N - 2 - i1][i2] =
+            (X[_PB_N - 2 - i1][i2] -
+             X[_PB_N - i1 - 3][i2] * A[_PB_N - 3 - i1][i2]) /
+            B[_PB_N - 2 - i1][i2];
   }
 }
 
-int main(int argc, char **argv)
-{
+int main(int argc, char **argv) {
   /* Retrieve problem size. */
   int n = N;
   int tsteps = TSTEPS;
@@ -109,8 +108,8 @@ int main(int argc, char **argv)
   polybench_start_instruments;
 
   /* Run kernel. */
-  kernel_adi(tsteps, n, POLYBENCH_ARRAY(X),
-             POLYBENCH_ARRAY(A), POLYBENCH_ARRAY(B));
+  kernel_adi(tsteps, n, POLYBENCH_ARRAY(X), POLYBENCH_ARRAY(A),
+             POLYBENCH_ARRAY(B));
 
   /* Stop and print timer. */
   polybench_stop_instruments;

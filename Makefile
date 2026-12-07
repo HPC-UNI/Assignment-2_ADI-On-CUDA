@@ -2,11 +2,12 @@ VER ?= ref
 DATASET ?= mini
 DUMP_ARRAYS ?=
 NTHREADS ?= $(shell nproc)
+ARCH ?= sm_53
 
 CUDA_HOME ?= /usr/local/cuda
 NVCC = $(CUDA_HOME)/bin/nvcc
 
-# Flag di base e macro per PolyBench
+# Flag condivise di base e macro per PolyBench
 COMMON_FLAGS = \
 	-O2 \
 	-Icommon/ \
@@ -18,8 +19,11 @@ ifneq ($(DUMP_ARRAYS),)
 	COMMON_FLAGS += -DPOLYBENCH_DUMP_ARRAYS
 endif
 
-# Flag specifici per NVCC (passa -fopenmp al compilatore host gcc/g++)
-NVCCFLAGS = $(COMMON_FLAGS) -Xcompiler -fopenmp -lineinfo
+# Flag per il compilatore host (GCC) passate tramite -Xcompiler
+HOST_FLAGS = -fopenmp -ffp-contract=off -fno-fast-math
+
+# Flag specifici per NVCC (target Maxwell sm_53 + precisione IEEE-754)
+NVCCFLAGS = $(COMMON_FLAGS) -arch=$(ARCH) -Xcompiler "$(HOST_FLAGS)" -lineinfo -fmad=false --prec-div=true --prec-sqrt=true --ftz=false
 LDFLAGS = -lm -lcudart -lgomp
 
 TARGET = adi_$(VER)
@@ -44,4 +48,4 @@ all: $(ALL_TARGETS)
 
 .PHONY: clean
 clean:
-	find . -type f -name "adi_*" -and -executable -delete  
+	find . -type f -name "adi_*" -and -executable -delete

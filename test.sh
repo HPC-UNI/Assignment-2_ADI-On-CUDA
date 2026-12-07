@@ -16,7 +16,7 @@ fi
 
 version="$1"
 
-ref_file=/tmp/hpc-lab-ref_$DATASET.txt
+ref_file=/tmp/hpc-lab-cuda-ref_$DATASET.txt
 ver_file=$(mktemp)
 
 # Ensure temporary file cleanup on script exit

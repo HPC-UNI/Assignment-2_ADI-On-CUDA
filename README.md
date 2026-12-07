@@ -54,6 +54,8 @@ This project focuses on the CUDA parallelization, memory-access optimization, an
   - GNU Make build system configured for `nvcc` targeting NVIDIA Maxwell (`-arch=sm_53`, `-O2`), supporting single-target builds or `make all`.
 - **`test.sh`**:  
   - Automated Bash verification script comparing CUDA output matrices against the sequential reference (`adi_ref`).
+- **`benchmark.sh`**:  
+  - Automated benchmarking script that builds and runs ADI implementations across all PolyBench/C datasets (`mini` to `extralarge`), computes execution statistics and speedups against `adi_ref`, and exports the results to a `.csv` file.
 - **`LICENSE`**:  
   - Project license file.
 - **`Problem_ADI-Alternating-Direction-Implicit-Stencil_Parallel-Solutions_Assignment-2_Team-8.pptx`**:  
@@ -138,6 +140,14 @@ make run VER=v4_zerocopy DATASET=extralarge
 # Transpose-free 16x16 SMEM tiling
 make run VER=adi_tiling DATASET=standard
 ```
+
+### 4. Automated Multi-Dataset Benchmarking (CSV Export)
+
+To automate multi-run benchmarking across all dataset sizes (`mini` through `extralarge`) and export execution times and speedups to a CSV file:
+
+```sh
+chmod +x benchmark.sh
+./benchmark.sh
 
 ---
 

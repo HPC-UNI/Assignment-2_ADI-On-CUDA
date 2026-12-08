@@ -2,8 +2,8 @@
  * HPC Assignment #2 - ADI on CUDA
  * Author: Sorelle Sandra Simo Defo
  *
- * Method 3 (Shared Memory Transpose + 100% Coalesced Sweeps + Fusion + Registers):
- * - Risolve il collo di bottiglia principale emerso da nvprof in Method 1 e 2
+ * Method 2 - m2_transpose (16x17 SMEM Transpose + 100% Coalesced Sweeps + L2-Cached Device):
+ * - Risolve il collo di bottiglia principale emerso da nvprof in m1_registers
  *   (Sweep 1 non-coalesced con stride = N, pari all'89.5% del tempo!).
  * - Usa un kernel 2D di trasposizione in Shared Memory (TILE_DIM = 16,
  *   con padding +1 [16][17] per eliminare i Bank Conflicts) così che:
@@ -11,7 +11,7 @@
  *     * X e B vengono trasposte prima della Sweep 1 e ri-trasposte prima
  *       della Sweep 2 con letture e scritture 100% coalesced;
  *     * ENTRAMBE Sweep 1 e Sweep 2 eseguono con stride = 1 (Coalescing 100%)
- *       + Kernel Fusion + Register Caching!
+ *       + Kernel Fusion + Register Caching in memoria device L2-cached!
  * ========================================================================= */
 
 #include <stdio.h>
@@ -21,9 +21,9 @@
 #include <stdlib.h>
 #include <cuda_runtime.h>
 
-extern "C" {
+
 #include "polybench.h"
-}
+
 
 #include "adi.h"
 

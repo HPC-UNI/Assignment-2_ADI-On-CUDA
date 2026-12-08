@@ -1,3 +1,16 @@
+/* =========================================================================
+ * HPC Assignment #2 - ADI on CUDA
+ * Author: Sorelle Sandra Simo Defo
+ *
+ * Method 1 - m1_registers (Explicit Device Memory + Kernel Fusion + Register Caching):
+ * - Memoria device esplicita (cudaMalloc) con trasferimenti H2D/D2H fuori dal ciclo temporale.
+ * - Fusione dei 6 cicli ADI in soli 2 kernel per timestep:
+ *     1) adi_row_sweep (Cicli 1 + 2 + 3 della Sweep 1)
+ *     2) adi_col_sweep (Cicli 4 + 5 + 6 della Sweep 2)
+ *   -> Solo 2 lanci di kernel per timestep (100 lanci su TSTEPS = 50) con BLOCK_SIZE = 64.
+ * - Register Caching: mantiene prev_x, prev_b, cur_x e a_val nei registri
+ *   del thread, riducendo drasticamente le letture ridondanti in Global Memory.
+ * ========================================================================= */
 
 #include <stdio.h>
 #include <unistd.h>

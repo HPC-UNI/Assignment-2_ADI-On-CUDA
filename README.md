@@ -14,7 +14,7 @@ This project focuses on the CUDA parallelization, memory-access optimization, an
 - **Sorelle Sandra Simo Defo**  
   - GitHub: [@Sandra0502](https://github.com/Sandra0502)  
   - Email: [403213@studenti.unimore.it](mailto:403213@studenti.unimore.it)  
-  - Role: Co-design of CUDA parallelization strategies, numerical verification, and performance analysis on Jetson Nano.
+  - Role: Co-design of CUDA parallelization strategies, numerical verification, and performance analysis on Jetson Nano with variants (`m1_registers`, `m2_transpose`).
 
 ---
 
@@ -41,6 +41,10 @@ This project focuses on the CUDA parallelization, memory-access optimization, an
   - Jetson Nano SoC-aware optimization combining Zero-Copy pinned mapped host memory (`cudaHostAllocMapped` + `cudaHostGetDevicePointer`) to avoid UVM page faults on unified LPDDR4, L2-cached device buffers for transposed matrices, fused pair transpositions, register caching, and 256-thread sweep blocks (`100%` Maxwell SM occupancy).
 - **`adi_tiling.cu` (`adi_tiling`)**:  
   - Transpose-free alternative staging `16x16` sub-blocks in padded Shared Memory (`s_X[16][17]`, `s_A[16][17]`, `s_B[16][17]`) with inter-tile register carry (`carry_X`, `carry_B`) and pinned host memory.
+- **`adi_m1_registers.cu` (`m1_registers`)**:  
+  - Uses explicit device memory (`cudaMalloc`) with single H2D/D2H transfers outside the time loop, fuses the 6 ADI stencil loops into 2 kernels per timestep (`adi_row_sweep` and `adi_col_sweep`, `BLOCK_SIZE = 64`), and caches recurrence variables (`prev_x`, `prev_b`, `cur_x`) in thread registers to eliminate redundant global memory loads.
+- **`adi_m2_transpose.cu` (`m2_transpose`)**:  
+  - Resolves the strided Sweep 1 bottleneck via an out-of-place `16x16` Shared Memory matrix transpose kernel (`transpose_smem`, `TILE_DIM = 16` with `+1` padding `[16][17]` to avoid bank conflicts), pre-transposing read-only `A` once before the time loop and transposing `X` and `B` around each sweep so both `adi_row_sweep_transposed` and `adi_col_sweep` execute with `100%` coalesced (`stride = 1`) L2-cached device accesses, kernel fusion, and register caching (`BLOCK_SIZE = 64`).
 
 ### Headers, Build System & Documentation
 
@@ -84,6 +88,7 @@ You can pass the following variables to `make`:
   - **Naive 1D Baselines**: `v1_paged`, `v1_pinned`, `v1_uvm`
   - **Coalesced & SoC-Optimized CUDA**: `v2_uvm`, `v3_uvm_stream`, `v4_zerocopy`
   - **Transpose-Free Tiling**: `adi_tiling`
+  - **Register-Cached & `16x17` SMEM Transpose Variants**: `m1_registers`, `m2_transpose`
 - **`DATASET`**: Specifies the problem dimensions (default: `mini`).  
   Available sizes:
   - `mini`: $N = 32$, $TSTEPS = 2$
@@ -105,87 +110,3 @@ Always ensure previous builds are cleared before running benchmarks:
 
 ```sh
 make clean
-```
-
-### 2. Baseline Sequential Benchmark
-
-Measure the execution time of the sequential reference implementation:
-
-```sh
-# Run with standard dataset (1024x1024, 50 timesteps)
-make run VER=ref DATASET=standard
-
-# Run with large dataset (2000x2000, 50 timesteps)
-make run VER=ref DATASET=large
-```
-
-### 3. Benchmarking CUDA Implementations
-
-Build and run any CUDA implementation across the available datasets:
-
-```sh
-# Naive baselines
-make run VER=v1_paged DATASET=standard
-make run VER=v1_pinned DATASET=standard
-make run VER=v1_uvm DATASET=standard
-
-# Coalesced SMEM transpose & multi-stream variants
-make run VER=v2_uvm DATASET=standard
-make run VER=v3_uvm_stream DATASET=standard
-
-# Best Jetson Nano Zero-Copy implementation
-make run VER=v4_zerocopy DATASET=standard
-make run VER=v4_zerocopy DATASET=extralarge
-
-# Transpose-free 16x16 SMEM tiling
-make run VER=adi_tiling DATASET=standard
-```
-
-### 4. Automated Multi-Dataset Benchmarking (CSV Export)
-
-To automate multi-run benchmarking across all dataset sizes (`mini` through `extralarge`) and export execution times and speedups to a CSV file:
-
-```sh
-chmod +x benchmark.sh
-./benchmark.sh
-
----
-
-## Verification & Correctness Checking
-
-To verify that all CUDA optimizations match the sequential CPU reference (`adi_ref`) within IEEE-754 floating-point tolerances, use `test.sh`.
-
-### Running the Test Script
-
-```sh
-# Test specific versions on the standard dataset
-./test.sh v4_zerocopy
-./test.sh v1_paged v1_pinned v1_uvm v2_uvm v3_uvm_stream v4_zerocopy adi_tiling
-
-# Test on a specific dataset size (e.g., mini or small)
-DATASET=small ./test.sh v3_uvm_stream
-```
-
-### How Verification Works
-
-1. `test.sh` compiles `adi_ref` with `DUMP_ARRAYS=1`, dumping the output matrix elements to `stderr`.
-2. The reference output is cached in `/tmp/hpc-lab-ref_$DATASET.txt`.
-3. Each specified CUDA target is compiled with `DUMP_ARRAYS=1` and its output is redirected to a temporary file via `mktemp`.
-4. Numerical comparison confirms `0` mismatches across all datasets (`Mini` through `ExtraLarge`).
-
----
-
-## Performance Summary (NVIDIA Jetson Nano · `sm_53`)
-
-Minimum execution times ($T_{\min}$ in seconds) and speedup ($S_p = T_{\text{ref}} / T_{\min}$) across PolyBench/C datasets:
-
-| Version | Mini ($32^2$) | Small ($500^2$) | Standard ($1024^2$) | Large ($2000^2$) | ExtraLarge ($4000^2$) |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **`ref` (Seq. CPU)** | `0.000243 s` (`1.000x`) | `0.311119 s` (`1.000x`) | `6.502479 s` (`1.000x`) | `24.855045 s` (`1.000x`) | `174.672565 s` (`1.000x`) |
-| **`v1_paged`** | `0.090079 s` (`0.003x`) | `0.175047 s` (`1.777x`) | `4.185813 s` (`1.553x`) | `35.971274 s` (`0.691x`) | `525.902387 s` (`0.332x`) |
-| **`v1_pinned`** | `0.002131 s` (`0.114x`) | `0.085277 s` (`3.648x`) | `4.048608 s` (`1.606x`) | `35.845670 s` (`0.693x`) | `402.330857 s` (`0.434x`) |
-| **`v1_uvm`** | `0.000722 s` (`0.337x`) | `0.076047 s` (`4.091x`) | `4.089745 s` (`1.590x`) | `52.293410 s` (`0.475x`) | `797.985671 s` (`0.219x`) |
-| **`v2_uvm`** | `0.002025 s` (`0.120x`) | `0.062462 s` (`4.981x`) | `0.941543 s` (`6.906x`) | `4.608868 s` (`5.393x`) | `46.735247 s` (`3.737x`) |
-| **`v3_uvm_stream`** | `0.002097 s` (`0.116x`) | `0.058867 s` (`5.308x`) | `0.990980 s` (`6.583x`) | `4.029974 s` (`6.171x`) | `46.763978 s` (`3.737x`) |
-| **`v4_zerocopy`** | `0.001943 s` (`0.125x`) | **`0.054927 s` (`5.711x`)** | **`0.929133 s` (`7.017x`)** | **`4.294967 s` (`5.791x`)** | **`45.013168 s` (`3.884x`)** |
-| **`adi_tiling`** | `0.002056 s` (`0.118x`) | `0.090516 s` (`3.437x`) | `1.631848 s` (`3.985x`) | `6.386081 s` (`3.892x`) | `63.789107 s` (`2.738x`) |

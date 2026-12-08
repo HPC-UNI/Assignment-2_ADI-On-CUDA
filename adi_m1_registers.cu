@@ -1,3 +1,13 @@
+/* POLYBENCH/GPU-OPENMP
+ *
+ * This file is a part of the Polybench/GPU-OpenMP suite
+ *
+ * Contact:
+ * William Killian <killian@udel.edu>
+ *
+ * Copyright 2013, The University of Delaware
+ */
+
 /* =========================================================================
  * HPC Assignment #2 - ADI on CUDA
  * Author: Sorelle Sandra Simo Defo

@@ -1,15 +1,3 @@
-/* =========================================================================
- * HPC Assignment #2 - ADI on CUDA
- * Author: Sorelle Sandra Simo Defo
- *
- * Method 2 (Kernel Fusion + Register Caching):
- * - Fusione dei 6 kernel del Method 1 in soli 2 kernel per timestep:
- *     1) adi_row_sweep (Cicli 1 + 2 + 3 della Sweep 1)
- *     2) adi_col_sweep (Cicli 4 + 5 + 6 della Sweep 2)
- *   -> Da 300 lanci di kernel a 100 lanci (su TSTEPS = 50).
- * - Register Caching: mantiene prev_x, prev_b, cur_x e a_val nei registri
- *   del thread, riducendo drasticamente le letture ridondanti in Global Memory.
- * ========================================================================= */
 
 #include <stdio.h>
 #include <unistd.h>
@@ -18,9 +6,9 @@
 #include <stdlib.h>
 #include <cuda_runtime.h>
 
-extern "C" {
+
 #include "polybench.h"
-}
+
 
 #include "adi.h"
 
